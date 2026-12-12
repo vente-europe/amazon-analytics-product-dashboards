@@ -111,7 +111,7 @@
    "pct": "0.6%"
   }
  ],
- "csSummary": "24% of reviews are 1-2★ and 65% are 4-5★. The most frequent complaint is <b>no efficacy — child still got lice</b> (20.8% of 1-3★ reviews); the most frequent praise is <b>killed the lice</b> (48.5% of 4-5★ reviews).",
+ "csSummary": "24% of reviews are 1-2★ and 65% are 4-5★. The most frequent complaint is <b>no efficacy — child still got lice</b> (20.8% of 1-3★ reviews); the most frequent praise is <b>worked — no lice during outbreaks</b> (48.5% of 4-5★ reviews).",
  "negativeTopics": [
   {
    "label": "No efficacy — child still got lice",
@@ -207,8 +207,8 @@
  ],
  "positiveTopics": [
   {
-   "label": "Killed the lice",
-   "reason": "Lice gone after treatment; parents relieved",
+   "label": "Worked — no lice during outbreaks",
+   "reason": "Children stayed lice-free while classmates had lice",
    "pct": "48.5%",
    "bullets": [
     "324 of 668 4-5★ reviews mention it",
@@ -248,8 +248,8 @@
    ]
   },
   {
-   "label": "Easy to apply",
-   "reason": "Simple to apply at home, also on children",
+   "label": "Easy daily routine",
+   "reason": "Quick to apply every morning before school / Kita",
    "pct": "16.9%",
    "bullets": [
     "113 of 668 4-5★ reviews mention it",
@@ -308,7 +308,7 @@
    "type": "Opportunity",
    "badgeBg": "#dcfce7",
    "badgeColor": "#166534",
-   "finding": "\"Killed the lice\" is the top praise (48.5% of 4-5★), usually tied to an outbreak in class.",
+   "finding": "\"Worked — no lice during outbreaks\" is the top praise (48.5% of 4-5★), usually tied to an outbreak in class.",
    "implication": "Use the school/Kita outbreak context in hero image and bullet 1."
   },
   {
@@ -407,11 +407,11 @@
   },
   {
    "value": "greasy",
-   "label": "Greasy / hard to rinse out"
+   "label": "Greasy / sticky hair or residue"
   },
   {
    "value": "damaged",
-   "label": "Damaged, opened, incomplete or expired on arrival"
+   "label": "Defective product or packaging"
   },
   {
    "value": "smell_bad",
@@ -419,11 +419,11 @@
   },
   {
    "value": "price",
-   "label": "Too expensive / bottle too small"
+   "label": "Too expensive / small bottle"
   },
   {
    "value": "works",
-   "label": "Killed the lice"
+   "label": "Worked"
   },
   {
    "value": "smell_good",
@@ -435,7 +435,7 @@
   },
   {
    "value": "easy",
-   "label": "Easy to apply"
+   "label": "Easy daily routine"
   },
   {
    "value": "value",

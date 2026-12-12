@@ -111,7 +111,7 @@
    "pct": "1.6%"
   }
  ],
- "csSummary": "32% of reviews are 1-2★ and 55% are 4-5★. The most frequent complaint is <b>defective product or packaging (bands tear, sprayer, leaks)</b> (25.4% of 1-3★ reviews); the most frequent praise is <b>killed the lice</b> (42.4% of 4-5★ reviews).",
+ "csSummary": "32% of reviews are 1-2★ and 55% are 4-5★. The most frequent complaint is <b>defective product or packaging (bands tear, sprayer, leaks)</b> (25.4% of 1-3★ reviews); the most frequent praise is <b>worked — no lice during outbreaks</b> (42.4% of 4-5★ reviews).",
  "negativeTopics": [
   {
    "label": "Defective product or packaging (bands tear, sprayer, leaks)",
@@ -195,8 +195,8 @@
  ],
  "positiveTopics": [
   {
-   "label": "Killed the lice",
-   "reason": "Lice gone after treatment; parents relieved",
+   "label": "Worked — no lice during outbreaks",
+   "reason": "Children stayed lice-free while classmates had lice",
    "pct": "42.4%",
    "bullets": [
     "59 of 139 4-5★ reviews mention it",
@@ -223,8 +223,8 @@
    ]
   },
   {
-   "label": "Easy to apply",
-   "reason": "Simple to apply at home, also on children",
+   "label": "Easy daily routine",
+   "reason": "Quick to apply every morning before school / Kita",
    "pct": "12.2%",
    "bullets": [
     "17 of 139 4-5★ reviews mention it",
@@ -283,7 +283,7 @@
    "type": "Opportunity",
    "badgeBg": "#dcfce7",
    "badgeColor": "#166534",
-   "finding": "\"Killed the lice\" is the top praise (42.4% of 4-5★), usually tied to an outbreak in class.",
+   "finding": "\"Worked — no lice during outbreaks\" is the top praise (42.4% of 4-5★), usually tied to an outbreak in class.",
    "implication": "Use the school/Kita outbreak context in hero image and bullet 1."
   },
   {
@@ -378,7 +378,7 @@
  "themeFilters": [
   {
    "value": "damaged",
-   "label": "Damaged, opened, incomplete or expired on arrival"
+   "label": "Defective product or packaging"
   },
   {
    "value": "no_efficacy",
@@ -390,11 +390,11 @@
   },
   {
    "value": "greasy",
-   "label": "Greasy / hard to rinse out"
+   "label": "Greasy / sticky hair or residue"
   },
   {
    "value": "works",
-   "label": "Killed the lice"
+   "label": "Worked"
   },
   {
    "value": "smell_good",
@@ -402,7 +402,7 @@
   },
   {
    "value": "easy",
-   "label": "Easy to apply"
+   "label": "Easy daily routine"
   },
   {
    "value": "peace",

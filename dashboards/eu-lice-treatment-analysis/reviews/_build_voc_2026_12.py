@@ -63,6 +63,8 @@ PREV_OVR = {
     'damaged': ('Defective product or packaging (bands tear, sprayer, leaks)', 'Hair bands tear, sprayer broken, bottle leaking or without a seal'),
     'price': ('Too expensive / small bottle', 'Daily use empties a small bottle quickly'),
     'irritation': ('Scalp irritation / dry hair', 'Itching, redness or dry hair after daily use'),
+    'works': ('Worked — no lice during outbreaks', 'Children stayed lice-free while classmates had lice'),
+    'easy': ('Easy daily routine', 'Quick to apply every morning before school / Kita'),
 }
 
 QUOTES = {
@@ -315,7 +317,8 @@ def build(code, seg):
             ('Opportunity', f'Detangling / hair care appears in {share("detangle", pos):.0f}% of 4-5★ reviews.', 'Sell the double benefit: protection plus detangler.')])
 
     present = [t['_k'] for t in negT] + [t['_k'] for t in posT if t['_k'] not in [x['_k'] for x in negT]]
-    filters = [{'value': k, 'label': LABELS[k].split(' — ')[0].split(' (')[0]} for k in present]
+    lab = lambda k: (PREV_OVR[k][0] if seg == 'Prevention' and k in PREV_OVR else LABELS[k]).split(' — ')[0].split(' (')[0]
+    filters = [{'value': k, 'label': lab(k)} for k in present]
     styles = {t['_k']: STYLE_NEG for t in negT}
     styles.update({t['_k']: STYLE_POS for t in posT if t['_k'] not in styles})
     reviews = [{'r': r['rating'], 't': (r['title'] + ' — ' if r['title'] else '') + r['body'], 'tags': [t for t in r['tags'] if t in present]}
