@@ -275,7 +275,13 @@ def build_country(code, csv_name, season_override=None):
     proj_counts   = {'history': 0, 'seasonality': 0, 'flat': 0}
 
     products = []
+    seen_asins = set()   # never count the same ASIN twice within a country (X-Ray can repeat rows)
     for r in rows:
+        _a = (r.get('ASIN') or '').strip()
+        if _a in seen_asins:
+            print(f'  {code}: duplicate ASIN {_a} skipped')
+            continue
+        seen_asins.add(_a)
         focus_raw = (r.get('Focus') or '').strip()
         focus = 'Prevention' if focus_raw.lower().startswith('prevention') else 'Treatment'
         price = numv(r.get(price_col)) * fx

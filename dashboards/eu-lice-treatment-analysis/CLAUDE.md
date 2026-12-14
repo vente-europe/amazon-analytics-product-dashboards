@@ -89,6 +89,7 @@ Workflow when a new country's review scrape lands:
 - **`pie()` and all shared helpers must live at IIFE top level**, never nested inside a renderer. Nesting them causes `ReferenceError: pie is not defined` when another renderer tries to call them (hit this during the Market Structure port).
 - **Country pills must show code only** — unicode regional-indicator pairs render as letter pairs on Windows instead of flag glyphs, so concatenating `c.flag + c.code` produces `DEDE`. Shell uses code only.
 - **Countries with no method classification** — Treatment Methods renderer shows an empty-state card. When you add `Treatment Method` values to the X-Ray CSVs, ES is currently the only country with a mix; DE/FR/IT are all Physical.
+- **Never count an ASIN twice (2026-12-14):** DE X-Ray had Linicin B00E6EJJ9O twice (identical rows) → DE was overstated by 7,170 units / €98k. Row removed from the CSV and `build_country()` now skips any repeated ASIN within a country (prints a warning). The per-ASIN export (`exports/_export_asin_lista.py`) matches the dashboard totals exactly per country.
 - **Segment column normalization** — IT CSV had one row with `Focus = 'Treatment shampoo with comb'` (a Type value leaked into Focus). `build_country` normalizes anything not starting with 'prevention' to `Treatment`.
 
 ## UK market (added 2026-12-14)
