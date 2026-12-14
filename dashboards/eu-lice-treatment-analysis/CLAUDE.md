@@ -91,6 +91,14 @@ Workflow when a new country's review scrape lands:
 - **Countries with no method classification** — Treatment Methods renderer shows an empty-state card. When you add `Treatment Method` values to the X-Ray CSVs, ES is currently the only country with a mix; DE/FR/IT are all Physical.
 - **Segment column normalization** — IT CSV had one row with `Focus = 'Treatment shampoo with comb'` (a Type value leaked into Focus). `build_country` normalizes anything not starting with 'prevention' to `Treatment`.
 
+## UK market (added 2026-12-14)
+
+- **Data:** `data/x-ray/UK/Nitolic UK.csv` — 13 H10 X-Ray exports from 2026-12-14 consolidated (dedupe by ASIN), filtered to ASIN Revenue ≥ £1,000/30d **plus** every ASIN that was in the March 2026 UK research (`02-Projects/Dashboards/Nitolic - EU Topline/x-ray/Nitolic UK.csv`, Tom's rule: low December sales may be off-season). Tom then removed off-category rows and classified Type/Focus/Method in `Nitolic UK.xlsx` (dropdowns from hidden sheet `Listy`); the xlsx is the editing copy, the CSV is what the build reads (sync xlsx → CSV after edits). Extra last column `Classification Source` is ignored by the build.
+- **Currency:** prices in GBP, converted to EUR in `build_country()` at `GBP_EUR = 1.1971` (ECB, 14 Dec 2026). Dashboard stays all-EUR.
+- **12M:** no UK sales history → **borrowed seasonality curve** = mean of the DE/FR/IT/ES monthly indices (`borrowed_seasonality()`). UK X-Ray window = Nov 15–Dec 14 → window index = mean(Nov, Dec) ≈ 1.345, so 12M = 30d / 1.345 × 12. Assumption, not measured UK data — the UI says so (seasonality section + segment note). Per-country config lives in `COUNTRY_CFG` / `DEFAULT_CFG`.
+- UK pill is last (not ordered by size, although UK is the largest market at ~€5.5M).
+- Treatment Methods tab for UK only includes rows with a `Treatment Method` (32 of 71).
+
 ## Tab structure
 
 | # | ID | Label |

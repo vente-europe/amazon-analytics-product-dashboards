@@ -1,4 +1,4 @@
-"""Build standalone index.html for Lice Treatment (DE, ES, FR, IT).
+"""Build standalone index.html for Lice Treatment (DE, FR, IT, ES, UK).
 Phase 2 — Main Segments tab populated (data-driven from per-country X-Ray CSVs).
 Other 3 tabs still show Phase 1 placeholder.
 """
@@ -35,7 +35,24 @@ countries = [
     {'code': 'FR', 'name': 'France',  'flag': '\U0001F1EB\U0001F1F7', 'csv': 'Nitolic FR.csv'},
     {'code': 'IT', 'name': 'Italy',   'flag': '\U0001F1EE\U0001F1F9', 'csv': 'Nitolic IT.csv'},
     {'code': 'ES', 'name': 'Spain',   'flag': '\U0001F1EA\U0001F1F8', 'csv': 'Nitolic ES.csv'},
+    {'code': 'UK', 'name': 'United Kingdom', 'flag': '\U0001F1EC\U0001F1E7', 'csv': 'Nitolic UK.csv'},
 ]
+
+# ── UK (added 2026-12-14) ────────────────────────────────────────────────────
+# UK X-Ray was pulled on 2026-12-14 (30-day window ~Nov 15 → Dec 14 2026), prices in GBP.
+# Prices are converted to EUR at the ECB rate of the export day so every market is in €.
+# There is NO per-ASIN sales history for UK, so UK uses a BORROWED seasonality curve:
+# the simple mean of the DE/FR/IT/ES monthly indices. The X-Ray window index for UK is
+# the mean of the Nov and Dec indices of that curve.
+UK_XRAY_EXPORT_DATE = date(2026, 12, 14)
+GBP_EUR = 1.1971   # ECB reference rate 2026-12-14 (Frankfurter API)
+COUNTRY_CFG = {
+    'UK': {'fx': GBP_EUR, 'exportDate': UK_XRAY_EXPORT_DATE, 'windowMonths': (10, 11),  # Nov, Dec (0-based)
+           'windowLabel': 'Nov 15\u2013Dec 14 2026', 'currencyNote': 'GBP prices converted to EUR at 1.1971 (ECB, 14 Dec 2026)'},
+}
+DEFAULT_CFG = {'fx': 1.0, 'exportDate': XRAY_EXPORT_DATE, 'windowMonths': (1, 2),  # Feb, Mar
+               'windowLabel': 'Feb 14\u2013Mar 15 2026', 'currencyNote': ''}
+UK_AMAZON_DOMAIN = 'co.uk'
 
 tabs = [
     {'id': 'main-segments',                'label': 'Main Segments'},
@@ -215,25 +232,45 @@ def asin_12m_from_history(series):
             total += u
     return total
 
-def xray_window_seasonality_index(seasonality):
-    """Weighted seasonality index for the X-Ray export window (Feb 14–Mar 15).
-    15 days Feb + 15 days Mar → simple mean of Feb and Mar indices."""
+def xray_window_seasonality_index(seasonality, months=(1, 2)):
+    """Seasonality index for the X-Ray 30-day export window.
+    The window spans ~half of two calendar months → simple mean of their indices.
+    Default (1, 2) = Feb + Mar (DE/FR/IT/ES, export 15 Mar 2026)."""
     if not seasonality:
         return 1.0
-    feb_idx = seasonality['months'][1]  # Feb
-    mar_idx = seasonality['months'][2]  # Mar
-    if feb_idx + mar_idx <= 0:
+    a = seasonality['months'][months[0]]
+    b = seasonality['months'][months[1]]
+    if a + b <= 0:
         return 1.0
-    return (feb_idx + mar_idx) / 2.0
+    return (a + b) / 2.0
 
-def build_country(code, csv_name):
+def borrowed_seasonality(curves):
+    """Mean of several countries' monthly indices (used for markets without sales history)."""
+    curves = [c for c in curves if c and c.get('months')]
+    if not curves:
+        return None
+    months = [round(sum(c['months'][i] for c in curves) / len(curves), 3) for i in range(12)]
+    labels = curves[0]['monthLabels']
+    peak_i = max(range(12), key=lambda i: months[i])
+    trough_i = min(range(12), key=lambda i: months[i])
+    return {
+        'months': months, 'monthLabels': labels,
+        'peakMonth': labels[peak_i], 'peakIdx': months[peak_i],
+        'troughMonth': labels[trough_i], 'troughIdx': months[trough_i],
+        'asinCount': 0, 'startDate': curves[0]['startDate'], 'endDate': curves[0]['endDate'],
+        'borrowed': True, 'borrowedFrom': 'DE, FR, IT, ES (mean of the 4 indices)',
+    }
+
+def build_country(code, csv_name, season_override=None):
+    cfg = COUNTRY_CFG.get(code, DEFAULT_CFG)
+    fx = cfg['fx']
     rows = read_csv(os.path.join(BASE, 'data', 'x-ray', code, csv_name))
     price_col = next((k for k in rows[0].keys() if 'price' in k.lower()), None)
 
     # Load daily sales history for this country's top ASINs (10-13 files)
     daily_by_asin = load_country_daily_sales(code)
-    seasonality   = compute_seasonality(daily_by_asin)
-    xray_idx      = xray_window_seasonality_index(seasonality)
+    seasonality   = compute_seasonality(daily_by_asin) or season_override
+    xray_idx      = xray_window_seasonality_index(seasonality, cfg['windowMonths'])
     real_12m      = {a: asin_12m_from_history(s) for a, s in daily_by_asin.items()}
     proj_counts   = {'history': 0, 'seasonality': 0, 'flat': 0}
 
@@ -241,9 +278,9 @@ def build_country(code, csv_name):
     for r in rows:
         focus_raw = (r.get('Focus') or '').strip()
         focus = 'Prevention' if focus_raw.lower().startswith('prevention') else 'Treatment'
-        price = numv(r.get(price_col))
+        price = numv(r.get(price_col)) * fx
         sales30d = numv(r.get('ASIN Sales'))
-        rev30d = numv(r.get('ASIN Revenue'))
+        rev30d = numv(r.get('ASIN Revenue')) * fx
         if sales30d == 0 and rev30d > 0 and price > 0:
             sales30d = round(rev30d / price)
         asin = (r.get('ASIN') or '').strip()
@@ -333,7 +370,11 @@ def build_country(code, csv_name):
         'seasonality': seasonality,
         'brandMonthlyShare': brand_monthly_share,
         'projectionCounts': proj_counts,
-        'xrayExportDate': XRAY_EXPORT_DATE.isoformat(),
+        'xrayExportDate': cfg['exportDate'].isoformat(),
+        'xrayWindowLabel': cfg['windowLabel'],
+        'xrayWindowIdx': round(xray_idx, 3),
+        'currencyNote': cfg['currencyNote'],
+        'amazonDomain': UK_AMAZON_DOMAIN if code == 'UK' else code.lower(),
         'marketStructurePrevention': market_structure([p for p in products if p['focus'] == 'Prevention']),
         'marketStructureTreatment':  market_structure([p for p in products if p['focus'] == 'Treatment']),
         'treatmentMethods':          treatment_methods([p for p in products if p['method']]),
@@ -590,7 +631,12 @@ def market_structure(seg_products):
     }
 
 # ── Build per-country data for Main Segments tab ────────────────────────────
-main_segments_data = {c['code']: build_country(c['code'], c['csv']) for c in countries}
+main_segments_data = {}
+for c in countries:
+    if c['code'] != 'UK':
+        main_segments_data[c['code']] = build_country(c['code'], c['csv'])
+_uk_curve = borrowed_seasonality([main_segments_data[k]['seasonality'] for k in ('DE', 'FR', 'IT', 'ES')])
+main_segments_data['UK'] = build_country('UK', 'Nitolic UK.csv', season_override=_uk_curve)
 
 # ── Per-country VOC reviews, split by segment (Prevention / Treatment) ──
 # Drop voc.json into reviews/{CODE}/Prevention/ or reviews/{CODE}/Treatment/
@@ -644,8 +690,8 @@ _ordered_brands = sorted(_brand_totals.keys(), key=lambda k: _brand_totals[k], r
 brand_colors = {b: BRAND_PALETTE_PY[i % len(BRAND_PALETTE_PY)] for i, b in enumerate(_ordered_brands)}
 
 bundle = {
-    'title': 'Lice Treatment (DE, ES, FR, IT)',
-    'subtitle': 'Data: Helium 10 X-Ray (30-day snapshot \u00d7 12 projection) \u00b7 4 markets (DE, FR, IT, ES)',
+    'title': 'Lice Treatment (DE, FR, IT, ES, UK)',
+    'subtitle': 'Data: Helium 10 X-Ray + per-ASIN sales history, seasonality-corrected 12M projection \u00b7 5 markets (DE, FR, IT, ES, UK) \u00b7 all values in EUR',
     'currency': '\u20ac',
     'xrayLinks': xray_links,
     'countries': countries,
@@ -666,7 +712,7 @@ shell = r'''<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Lice Treatment (DE, ES, FR, IT)</title>
+<title>Lice Treatment (DE, FR, IT, ES, UK)</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <style>
@@ -1133,7 +1179,7 @@ window._DASH_DATA = /*<<BUNDLE>>*/;
     html += '<thead><tr><th style="text-align:left">Segment</th><th>Units (12M)</th><th>Revenue (12M)</th><th>Unit Share</th><th>Rev Share</th></tr></thead><tbody>';
     html += '<tr><td style="text-align:left"><span class="badge badge-prev">Prevention</span></td><td>' + fmtInt(prev.units) + '</td><td>' + fmtMoney(prev.revenue) + '</td><td>' + pct(prev.units, totalUnits) + '</td><td>' + pct(prev.revenue, totalRev) + '</td></tr>';
     html += '<tr><td style="text-align:left"><span class="badge badge-tx">Treatment</span></td><td>' + fmtInt(tx.units) + '</td><td>' + fmtMoney(tx.revenue) + '</td><td>' + pct(tx.units, totalUnits) + '</td><td>' + pct(tx.revenue, totalRev) + '</td></tr>';
-    html += '</tbody></table></div><div class="note">Revenue = 12M units \u00d7 listed ASIN price. Units: ASINs with a per-ASIN sales history CSV use real trailing-365d sums (anchored to the X-Ray export date, 15 Mar 2026); ASINs without history use the H10 X-Ray 30-day snapshot (Feb 14\u2013Mar 15) corrected by the Feb/Mar total-market seasonality index, then projected to 12 months.</div></div>';
+    html += '</tbody></table></div><div class="note">Revenue = 12M units \u00d7 listed ASIN price. Units: ASINs with a per-ASIN sales history CSV use real trailing-365d sums (anchored to the X-Ray export date, ' + esc(D2.xrayExportDate || '') + '); ASINs without history use the H10 X-Ray 30-day snapshot (' + esc(D2.xrayWindowLabel || '') + ') divided by the seasonality index of that window (' + (D2.xrayWindowIdx || 1).toFixed(2) + '), then \u00d7 12.' + ((D2.seasonality && D2.seasonality.borrowed) ? ' <b>No sales history for this market \u2014 seasonality curve borrowed from ' + esc(D2.seasonality.borrowedFrom) + '.</b>' : '') + (D2.currencyNote ? ' ' + esc(D2.currencyNote) + '.' : '') + '</div></div>';
 
     // Brand Share by Segment — Units
     html += '<div class="g2" style="align-items:start;margin-top:18px">';
@@ -1168,7 +1214,11 @@ window._DASH_DATA = /*<<BUNDLE>>*/;
       var peakRatio = (season.troughIdx > 0) ? (season.peakIdx / season.troughIdx).toFixed(2) : '\u2014';
       html += '<h2 style="margin-top:28px;margin-bottom:6px">Total Market Seasonality (12M, 1.0 = average month)</h2>';
       html += '<p style="margin:0 0 14px;color:#64748b;font-size:.78rem;line-height:1.5">';
-      html += 'Based on the <b>total ' + esc(country.name) + ' market</b> \u2014 daily unit sales over the <b>last 12 months</b> across <b>' + season.asinCount + ' top-selling products</b> with sales history. ';
+      if (season.borrowed) {
+        html += '<b>No sales history for ' + esc(country.name) + '.</b> This curve is <b>borrowed</b>: ' + esc(season.borrowedFrom) + '. It is an assumption, not measured ' + esc(country.name) + ' data. ';
+      } else {
+        html += 'Based on the <b>total ' + esc(country.name) + ' market</b> \u2014 daily unit sales over the <b>last 12 months</b> across <b>' + season.asinCount + ' top-selling products</b> with sales history. ';
+      }
       html += 'Window: ' + esc(season.startDate) + ' \u2192 ' + esc(season.endDate) + '.';
       html += '</p>';
       html += '<div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:12px">';
@@ -1179,7 +1229,7 @@ window._DASH_DATA = /*<<BUNDLE>>*/;
       html += '<div class="card">';
       html += '  <h3>' + esc(country.name) + ' \u2014 Monthly Seasonality Index</h3>';
       html += '  <div class="cw" style="height:280px"><canvas id="seasonalityChart"></canvas></div>';
-      html += '  <div class="note">Index = each month\u2019s total units \u00f7 12-month mean. Used to correct the H10 X-Ray 30-day snapshot (Feb 14\u2013Mar 15 2026) into a trailing-12M estimate for ASINs without sales history. ASINs with sales history use real trailing-365d sums.</div>';
+      html += '  <div class="note">Index = each month\u2019s total units \u00f7 12-month mean. Used to correct the H10 X-Ray 30-day snapshot (' + esc(D2.xrayWindowLabel || '') + ', index ' + (D2.xrayWindowIdx || 1).toFixed(2) + ') into a 12M estimate for ASINs without sales history. ASINs with sales history use real trailing-365d sums.</div>';
       html += '</div>';
     } else {
       html += '<h2 style="margin-top:28px;margin-bottom:6px">Total Market Seasonality (12M)</h2>';
@@ -1594,7 +1644,7 @@ window._DASH_DATA = /*<<BUNDLE>>*/;
     html += '<div class="card" style="margin-top:20px"><h3>All Products \u2014 Treatment Method (12M)</h3><div class="tbl-wrap"><table class="num-right">';
     html += '<thead><tr><th style="text-align:left">ASIN</th><th style="text-align:left">Brand</th><th style="text-align:left">Title</th><th>Method</th><th>Price</th><th>Revenue 12M</th><th>Reviews</th><th>Age (mo)</th></tr></thead><tbody>';
     (D2.allRows || []).forEach(function(p) {
-      var dom = country.code === 'DE' ? 'de' : country.code === 'FR' ? 'fr' : country.code === 'IT' ? 'it' : 'es';
+      var dom = country.code === 'UK' ? 'co.uk' : country.code.toLowerCase();
       html += '<tr>';
       html += '<td style="text-align:left"><a href="https://www.amazon.' + dom + '/dp/' + esc(p.asin) + '" target="_blank" rel="noopener"><code style="font-size:.75rem">' + esc(p.asin) + '</code></a></td>';
       html += '<td style="text-align:left">' + esc(p.brand) + '</td>';
@@ -1709,7 +1759,7 @@ window._DASH_DATA = /*<<BUNDLE>>*/;
     var ratio = neg > 0 ? (pos / neg).toFixed(1) : 'N/A';
 
     h += '<h2 style="margin-bottom:6px">Reviews VOC \u2014 ' + esc(segment) + ' \u2014 ' + esc(country.name) + '</h2>';
-    h += '<p style="margin:0 0 14px;color:#64748b;font-size:.78rem">Based on <b>' + total.toLocaleString() + '</b> reviews scraped from the <b>top 5 ' + esc(segment.toLowerCase()) + ' products</b> on amazon.' + esc(country.code.toLowerCase()) + ' (~200\u2013300 reviews per segment).</p>';
+    h += '<p style="margin:0 0 14px;color:#64748b;font-size:.78rem">Based on <b>' + total.toLocaleString() + '</b> reviews scraped from the <b>top 5 ' + esc(segment.toLowerCase()) + ' products</b> on amazon.' + esc(country.code === 'UK' ? 'co.uk' : country.code.toLowerCase()) + ' (~200\u2013300 reviews per segment).</p>';
     h += '<div class="kpis" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:14px">';
     h += '<div class="kpi"><div class="kpi-v">' + total.toLocaleString() + '</div><div class="kpi-l">Total Reviews</div></div>';
     h += '<div class="kpi"><div class="kpi-v">' + ratio + ' : 1</div><div class="kpi-l">Sentiment Ratio (pos:neg)</div></div>';
@@ -2026,7 +2076,7 @@ window._DASH_DATA = /*<<BUNDLE>>*/;
     h += '<h2 style="margin-bottom:12px">Marketing Deep-Dive \u2014 ' + esc(country.name) + '</h2>';
 
     // Intro
-    h += '<p class="sec-summary" style="margin-bottom:24px">Marketing intelligence across <b>' + D2.totalCompetitors + ' top competitors</b> on <b>' + esc(D2.marketplace || ('amazon.' + country.code.toLowerCase())) + '</b>. Listings pulled from SP-API Catalog. Claims tagged across themes and cross-referenced with VOC findings from the Reviews tab.</p>';
+    h += '<p class="sec-summary" style="margin-bottom:24px">Marketing intelligence across <b>' + D2.totalCompetitors + ' top competitors</b> on <b>' + esc(D2.marketplace || ('amazon.' + (country.code === 'UK' ? 'co.uk' : country.code.toLowerCase()))) + '</b>. Listings pulled from SP-API Catalog. Claims tagged across themes and cross-referenced with VOC findings from the Reviews tab.</p>';
 
     // 1. Competitor Overview Grid
     h += '<div class="mdd-section">';
